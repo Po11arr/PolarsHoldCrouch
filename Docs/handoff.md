@@ -1,6 +1,6 @@
 # Polar's Hold Crouch handoff
 
-Version: 1.2.3 (GitHub and PluginHub ship 1.2.1, commit 0f4fe70)
+Version: 1.2.3 (GitHub main has 1.2.3, commit c25ba9b; PluginHub still ships 1.2.1, commit 0f4fe70, until the PR merges)
 Type: Pulsar plugin
 Repo: https://github.com/Po11arr/PolarsHoldCrouch
 Plugin Id: 4672C1EB-783C-49D5-942F-C20F386A8665 (never change)
@@ -68,3 +68,5 @@ Ship (only when Polar asks): commit, push, set `<Commit>`, PluginHub branch upda
 Final sweep 2026-12-11 (source and logs; no world test): compile both targets clean; no Harmony patches; Update per frame is justified (input polling) and allocation-free; every entry point wrapped, Update failure disables the feature; config load/save cannot throw out; Dispose has nothing to release. No code issues found. Open: in-world test, Interim in-game test, `<Commit>` after push, README/XML claim "tested on a dedicated server" is unverifiable from this PC.
 
 Polar's in-game test 2026-12-11: hold, tap and Toggle reported working on Legacy and Interim. Logs 22:19 and 22:31 show clean Init, no errors. Settings-button file write not seen in logs (cfg unchanged since Nov 9).
+
+Pushed 2026-12-11: c25ba9b, manifest Commit set to it. Test install removed. Next: PluginHub PR update-polars-hold-crouch-1.2.3 (only when Polar asks).
