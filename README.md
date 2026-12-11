@@ -37,7 +37,7 @@ It reads the character's crouch intent flag (the one `Crouch()` toggles) so spri
 - Client-side only, no server install needed.
 - Tested in single player and as a client on a dedicated server.
 - No patched methods, so no patch conflicts with other plugins.
-- .NET Framework 4.8 (Legacy) and .NET 10 (Interim) Pulsar runtimes.
+- Runs on Pulsar Legacy (.NET Framework 4.8) and Pulsar Interim (.NET 10), same source.
 
 ## Log
 

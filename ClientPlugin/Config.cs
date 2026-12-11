@@ -1,6 +1,6 @@
 using System;
 using System.IO;
-using System.Xml.Serialization;
+using System.Xml;
 using VRage.FileSystem;
 
 namespace PolarsHoldCrouch;
@@ -19,15 +19,35 @@ public enum CrouchMode
 
 // Settings, saved as XML in <game user data>\Storage\PolarsHoldCrouch.cfg.
 // A missing file is created with the defaults. A file that isn't valid is replaced with them.
+//
+// Read and written with XmlDocument, not XmlSerializer. Pulsar names a PluginHub build after
+// its FriendlyName ("Polar's Hold Crouch-..."). On .NET Framework, XmlSerializer looks for a
+// pre-generated "<assembly name>.XmlSerializers" assembly, and the apostrophe makes that name
+// invalid (FileLoadException 0x80131047), which disabled the plugin in 1.2.1.
+// The file format is unchanged, so existing config files still load.
 public class Config
 {
     private const string FileName = "PolarsHoldCrouch.cfg";
-
-    private static readonly XmlSerializer Serializer = new XmlSerializer(typeof(Config));
+    private const string RootName = "Config";
+    private const string ModeName = "Mode";
 
     public CrouchMode Mode { get; set; } = CrouchMode.Hybrid;
 
     internal static Config Load()
+    {
+        try
+        {
+            return LoadOrCreate();
+        }
+        catch (Exception e)
+        {
+            // Settings must never stop the plugin: run on the defaults for this session.
+            Plugin.Log($"Could not load the settings, using the defaults: {e.Message}");
+            return new Config();
+        }
+    }
+
+    private static Config LoadOrCreate()
     {
         var path = GetPath();
         if (path == null)
@@ -40,19 +60,16 @@ public class Config
         {
             try
             {
-                using (var stream = File.OpenRead(path))
-                {
-                    if (Serializer.Deserialize(stream) is Config loaded)
-                        return loaded;
-                }
+                var loaded = Read(path, out var problem);
+                if (loaded != null)
+                    return loaded;
 
-                // A nil root element deserialises to null.
-                Plugin.Log($"{path} holds no settings, replacing it with the default settings");
+                Plugin.Log($"{path} is not valid, replacing it with the default settings: {problem}");
             }
-            catch (InvalidOperationException e)
+            catch (XmlException e)
             {
-                // Not valid XML, or a value this version doesn't know.
-                Plugin.Log($"{path} is not valid, replacing it with the default settings: {e.InnerException?.Message ?? e.Message}");
+                // Empty file or not XML.
+                Plugin.Log($"{path} is not valid, replacing it with the default settings: {e.Message}");
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
@@ -65,6 +82,45 @@ public class Config
         var defaults = new Config();
         defaults.Save(path);
         return defaults;
+    }
+
+    // Returns null with a reason when the file holds no usable settings.
+    // A missing Mode element keeps the default, as the 1.2.1 loader did.
+    private static Config Read(string path, out string problem)
+    {
+        problem = null;
+        var document = new XmlDocument { XmlResolver = null };
+        document.Load(path);
+        var root = document.DocumentElement;
+
+        if (root == null || root.LocalName != RootName)
+        {
+            problem = $"the root element is not <{RootName}>";
+            return null;
+        }
+
+        var nil = root.GetAttribute("nil", "http://www.w3.org/2001/XMLSchema-instance");
+        if (nil.Trim() == "true")
+        {
+            problem = "it holds no settings";
+            return null;
+        }
+
+        var config = new Config();
+        var modeElement = root[ModeName];
+        if (modeElement == null)
+            return config;
+
+        // Exact, case-sensitive names only, as the 1.2.1 loader accepted. Numbers are rejected.
+        var text = modeElement.InnerText.Trim();
+        if (!Enum.IsDefined(typeof(CrouchMode), text))
+        {
+            problem = $"unknown {ModeName} value '{text}'";
+            return null;
+        }
+
+        config.Mode = (CrouchMode)Enum.Parse(typeof(CrouchMode), text);
+        return config;
     }
 
     internal void Save()
@@ -82,8 +138,15 @@ public class Config
             Directory.CreateDirectory(Path.GetDirectoryName(path));
 
             // Write a temporary file first, so an interrupted save never leaves a half-written config.
-            using (var stream = File.Create(temp))
-                Serializer.Serialize(stream, this);
+            var settings = new XmlWriterSettings { Indent = true };
+            using (var writer = XmlWriter.Create(temp, settings))
+            {
+                writer.WriteStartDocument();
+                writer.WriteStartElement(RootName);
+                writer.WriteElementString(ModeName, Mode.ToString());
+                writer.WriteEndElement();
+                writer.WriteEndDocument();
+            }
 
             if (File.Exists(path))
                 File.Replace(temp, path, null);
